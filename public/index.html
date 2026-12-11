@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#181922">
   <title>Roundtable</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -19,7 +22,7 @@
       <button id="new-chat" class="new-chat"><span aria-hidden="true">＋</span> New chat</button>
       <h2 class="section-label">Chats</h2>
       <nav id="chat-list" aria-label="Saved chats"></nav>
-      <div class="account"><span class="avatar mateen">M</span><strong>Mateen</strong></div>
+      <div class="account"><span class="avatar mateen">M</span><strong id="my-name">Mateen</strong></div>
     </aside>
     <div id="backdrop" hidden></div>
 
@@ -66,9 +69,12 @@
               <div><strong>Editing message</strong><span>Resending replaces the rest of the conversation.</span></div>
               <button id="cancel-edit" class="icon" type="button" aria-label="Cancel edit">×</button>
             </div>
+            <div id="attachment-preview" class="attachment-preview" hidden></div>
             <div class="compose-area">
               <div id="mentions" class="mention-menu" role="listbox" aria-label="Mention someone" hidden></div>
               <form id="composer" autocomplete="off">
+                <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+                <button id="attach" class="icon attach-button" type="button" aria-label="Attach images" title="Attach images">📎</button>
                 <button id="mention-button" class="icon mention-button" type="button" aria-label="Mention someone">@</button>
                 <textarea id="draft" rows="1" maxlength="4000" placeholder="Message the group…" aria-label="Message" aria-controls="mentions" aria-autocomplete="list"></textarea>
                 <button id="stop" type="button" class="stop" hidden><span aria-hidden="true">■</span> Stop</button>
@@ -82,6 +88,12 @@
         <aside id="settings" class="settings" aria-label="Settings" hidden>
           <div class="settings-top"><h2>Settings</h2><button id="close-settings" class="icon" aria-label="Close settings">×</button></div>
           <p>Model and effort changes apply to your next message.</p>
+          <form id="nicknames" class="nickname-form" autocomplete="off">
+            <h3>Nicknames</h3>
+            <div id="nickname-fields"></div>
+            <button type="submit" class="save-confirm">Save nicknames</button>
+            <p id="nickname-status" role="status" hidden></p>
+          </form>
           <div id="model-settings"></div>
         </aside>
       </div>

@@ -27,3 +27,14 @@ Help checked: `claude --help`, `claude auth --help`, `codex --help`, `codex exec
 [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) · [Antigravity headless protocol](https://antigravity.google/docs/cli/headless/) · [Antigravity permissions](https://antigravity.google/docs/permissions/)
 
 The implemented adapters were also exercised directly with `npm run smoke`. All three returned a short German greeting. Claude emitted 1 text fragment, Codex 5, and Antigravity 2.
+
+
+## Image attachments
+
+- Claude accepts an inline image source in the stdin JSON stream selected by `--input-format stream-json`.
+- Codex accepts an inline image URL in its stdin `turn/start` call. Images are never put on the command line.
+- Antigravity's print stream accepts text input only. For images the app starts one `agy acp` stdio process, with built-in customizations disabled, an empty MCP list, strict deny rules in a temporary local profile, and a client that declines tool requests. The discovered ACP handshake advertised image support. Model and effort are selected through the session's configuration options and logged separately. Text-only replies use the original print protocol.
+
+A synthetic red image was tested against the three live adapters. All three correctly identified it. Antigravity's ACP image path was verified with the installed version 1.5.29.
+
+[Antigravity headless input formats](https://antigravity.google/docs/cli/headless/)

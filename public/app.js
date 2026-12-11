@@ -7,6 +7,8 @@ const models = new Map();
 const observed = new Map();
 const runs = new Map();
 const drafts = new Map();
+const loadingImages = new Set();
+let nicknames = {};
 let chats = [], current, dialogAction, mentionState, menuIndex = 0;
 const settingsKey = 'roundtable.models.v1';
 let preferences = {};
@@ -45,18 +47,20 @@ function upsert(summary) {
 }
 
 function avatar(id, size = '') {
-  const initial = id === 'mateen' ? 'M' : models.get(id)?.name[0];
+  const initial = [...displayName(id)][0]?.toUpperCase();
   return node('span', `avatar ${id} ${size}${models.get(id)?.online === false ? ' offline' : ''}`, initial);
 }
-function displayName(id) { return id === 'mateen' ? 'Mateen' : models.get(id)?.name || id; }
+function officialName(id) { return id === 'mateen' ? 'Mateen' : models.get(id)?.name || id; }
+function displayName(id) { return nicknames[id] || officialName(id); }
 
 function showPresence() {
   const ids = [...models.keys()];
+  $('my-name').textContent = displayName('mateen');
   $('header-avatars').replaceChildren(...ids.map(id => avatar(id)));
   $('welcome-avatars').replaceChildren(...ids.map(id => avatar(id)));
   $('presence').replaceChildren(...ids.map(id => {
     const model = models.get(id);
-    const status = node('span', id + (model.online ? '' : ' offline'), model.name + (model.online ? '' : ' offline'));
+    const status = node('span', id + (model.online ? '' : ' offline'), displayName(id) + (model.online ? '' : ' offline'));
     status.title = model.online ? model.name + ' · available' : model.name + ' · offline';
     return status;
   }));
@@ -94,7 +98,23 @@ function messageBubble(message) {
   if (message.edited) meta.append(node('span', 'edited', 'Edited'));
   if (!own && message.at) row.append(avatar(message.author, 'small'));
   const bubble = node('div', 'bubble');
-  bubble.append(markdown(message.text));
+  if (message.images?.length) {
+    const gallery = node('div', 'message-images');
+    for (const [index, attachment] of message.images.entries()) {
+      const link = node('a');
+      link.href = attachment.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const image = node('img');
+      image.src = attachment.url;
+      image.alt = `Image ${index + 1} from ${displayName(message.author)}`;
+      image.loading = 'lazy';
+      link.append(image);
+      gallery.append(link);
+    }
+    bubble.append(gallery);
+  }
+  if (message.text) bubble.append(markdown(message.text));
   content.append(meta, bubble);
   if (own) {
     const edit = node('button', 'edit-message', 'Edit');
@@ -144,7 +164,9 @@ function syncControls() {
   $('stop').hidden = !busy;
   $('stop').disabled = Boolean(run?.stopping);
   $('send').hidden = busy;
-  $('send').disabled = !current || !draft.value.trim();
+  $('send').disabled = !current || loadingImages.has(current)
+    || (!draft.value.trim() && !drafts.get(current)?.images?.length);
+  $('attach').disabled = !current || loadingImages.has(current) || (drafts.get(current)?.images?.length || 0) >= 3;
   $('rename-chat').disabled = !current;
   $('delete-chat').disabled = !current || busy;
   $('edit-banner').hidden = !drafts.get(current)?.editId;
@@ -158,6 +180,7 @@ function renderChat(forceBottom = false) {
   $('welcome').hidden = Boolean(chat?.messages.length);
   $('messages').replaceChildren(...(chat?.messages || []).map(messageBubble));
   syncControls();
+  renderAttachments();
   renderStream();
   if (keepDown) scrollBottom();
 }
@@ -170,6 +193,7 @@ function saveDraft() {
 function setDraft(value) {
   draft.value = value;
   saveDraft();
+  renderAttachments();
   closeMentions();
 }
 
@@ -177,6 +201,73 @@ function mobileSidebar(open) {
   $('sidebar').classList.toggle('open', open);
   $('backdrop').hidden = !open;
   $('open-sidebar').setAttribute('aria-expanded', String(open));
+}
+
+function renderAttachments() {
+  const box = $('attachment-preview');
+  const attachments = drafts.get(current)?.images || [];
+  box.hidden = !attachments.length && !loadingImages.has(current);
+  box.replaceChildren(...attachments.map((image, index) => {
+    const thumbnail = node('div', 'attachment-thumb');
+    const picture = node('img');
+    picture.src = image.url || `data:${image.mime};base64,${image.data}`;
+    picture.alt = `Image ${index + 1} ready to send`;
+    const remove = node('button', 'remove-attachment', '×');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove image ${index + 1}`);
+    remove.addEventListener('click', () => {
+      drafts.set(current, { ...drafts.get(current), images: attachments.filter((_, i) => i !== index) });
+      renderAttachments();
+      syncControls();
+    });
+    thumbnail.append(picture, remove);
+    return thumbnail;
+  }));
+  if (loadingImages.has(current)) box.append(node('span', 'preparing', 'Preparing images…'));
+}
+
+async function prepareImage(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1500 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const encoded = canvas.toDataURL('image/jpeg', 0.88);
+    return { mime: 'image/jpeg', data: encoded.slice(encoded.indexOf(',') + 1) };
+  } finally { bitmap.close(); }
+}
+
+async function attach(files) {
+  const id = current;
+  if (!id || loadingImages.has(id)) return;
+  const previous = drafts.get(id) || {};
+  const images = previous.images || [];
+  const accepted = [...files].filter(file => /^image\/(png|jpeg|webp|gif)$/.test(file.type));
+  if (!accepted.length) { notice('Choose a PNG, JPEG, WebP or GIF image.'); return; }
+  const slots = 3 - images.length;
+  if (!slots) { notice('You can attach up to 3 images.'); return; }
+  forgetNotice();
+  loadingImages.add(id);
+  renderAttachments();
+  syncControls();
+  try {
+    const prepared = await Promise.all(accepted.slice(0, slots).map(prepareImage));
+    const latest = drafts.get(id) || {};
+    if (latest.editId === previous.editId) {
+      drafts.set(id, { ...latest, images: [...(latest.images || []), ...prepared].slice(0, 3) });
+    }
+    if (accepted.length > slots && id === current) notice('Only the first 3 images can be attached.');
+  } catch {
+    if (id === current) notice('An image could not be opened.');
+  } finally {
+    loadingImages.delete(id);
+    if (id === current) { renderAttachments(); syncControls(); }
+  }
 }
 
 async function selectChat(id) {
@@ -207,8 +298,9 @@ async function createChat() {
 
 function startEdit(message) {
   if (runs.has(current)) return;
-  drafts.set(current, { editId: message.id, text: message.text });
+  drafts.set(current, { editId: message.id, text: message.text, images: message.images || [] });
   setDraft(message.text);
+  renderAttachments();
   draft.focus();
   draft.setSelectionRange(draft.value.length, draft.value.length);
 }
@@ -264,6 +356,31 @@ function renderSettings() {
   }
 }
 
+function renderNicknames() {
+  $('nickname-fields').replaceChildren(...['mateen', ...models.keys()].map(id => {
+    const field = node('label', 'model-field', officialName(id));
+    const input = node('input');
+    input.name = id;
+    input.maxLength = 24;
+    input.placeholder = officialName(id);
+    input.value = nicknames[id] || '';
+    field.append(input);
+    return field;
+  }));
+}
+$('nicknames').addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = $('nickname-status');
+  try {
+    nicknames = await data('/nicknames', 'PUT', Object.fromEntries(new FormData(event.currentTarget)));
+    showPresence();
+    renderNicknames();
+    renderChat();
+    status.textContent = 'Nicknames saved.';
+  } catch (issue) { status.textContent = issue.message; }
+  status.hidden = false;
+});
+
 function settingsOpen(open) {
   $('settings').hidden = !open;
   $('settings-toggle').setAttribute('aria-expanded', String(open));
@@ -301,11 +418,12 @@ function closeMentions() {
 function refreshMentions(reset = true) {
   const cursor = draft.selectionStart;
   const before = draft.value.slice(0, cursor);
-  const match = before.match(/(?:^|[^\p{L}\p{N}_@])@([a-z]*)$/iu);
+  const match = before.match(/(?:^|[^\p{L}\p{N}_@])@([\p{L}\p{N}_-]*)$/iu);
   if (!match) { closeMentions(); return; }
-  const choices = [...models.values()].map(({ id, name, online }) => ({ id, name, online }));
+  const choices = [...models.values()].map(({ id, online }) => ({ id, name: displayName(id), online }));
   choices.push({ id: 'all', name: 'Everyone', online: true });
-  const matches = choices.filter(option => option.id.startsWith(match[1].toLowerCase()));
+  const query = match[1].toLowerCase();
+  const matches = choices.filter(option => option.id.startsWith(query) || option.name.toLowerCase().startsWith(query));
   if (!matches.length) { closeMentions(); return; }
   mentionState = { start: cursor - match[1].length - 1, end: cursor, matches };
   menuIndex = reset ? 0 : (menuIndex + matches.length) % matches.length;
@@ -353,8 +471,10 @@ async function* events(response) {
 async function send() {
   const id = current;
   const text = draft.value.trim();
-  if (!id || !text || runs.has(id) || chats.find(chat => chat.id === id)?.busy) return;
   const oldDraft = drafts.get(id);
+  const attachments = oldDraft?.images || [];
+  if (!id || (!text && !attachments.length) || loadingImages.has(id) || runs.has(id)
+      || chats.find(chat => chat.id === id)?.busy) return;
   const settings = Object.fromEntries([...models.values()].map(model => [model.id, chosenSettings(model)]));
   const run = { partial: '', typing: '', stopping: false };
   runs.set(id, run);
@@ -363,7 +483,11 @@ async function send() {
   renderChat();
   let accepted = false, done = false;
   try {
-    const response = await request(`/chats/${id}/turn`, 'POST', { text, editId: oldDraft?.editId, settings });
+    const response = await request(`/chats/${id}/turn`, 'POST', {
+      text, editId: oldDraft?.editId, settings,
+      images: attachments.filter(image => !image.url),
+      keepImages: oldDraft?.editId ? attachments.filter(image => image.url).map(image => image.index) : undefined,
+    });
     for await (const event of events(response)) {
       if (event.summary) upsert(event.summary);
       if (event.type === 'history') {
@@ -413,6 +537,25 @@ async function send() {
 
 $('composer').addEventListener('submit', event => { event.preventDefault(); void send(); });
 draft.addEventListener('input', () => { saveDraft(); refreshMentions(); });
+$('attach').addEventListener('click', () => $('image-input').click());
+$('image-input').addEventListener('change', event => {
+  void attach([...event.target.files]);
+  event.target.value = '';
+});
+draft.addEventListener('paste', event => {
+  const images = [...(event.clipboardData?.files || [])].filter(file => file.type.startsWith('image/'));
+  if (!images.length) return;
+  event.preventDefault();
+  void attach(images);
+});
+$('composer').addEventListener('dragover', event => {
+  if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+});
+$('composer').addEventListener('drop', event => {
+  if (!event.dataTransfer.files.length) return;
+  event.preventDefault();
+  void attach([...event.dataTransfer.files]);
+});
 draft.addEventListener('click', () => refreshMentions());
 draft.addEventListener('keydown', event => {
   if (event.isComposing || event.keyCode === 229) return;
@@ -506,11 +649,13 @@ document.querySelectorAll('[data-prompt]').forEach(button => button.addEventList
 }));
 
 try {
-  const [roster, list] = await Promise.all([data('/config'), data('/chats')]);
+  const [roster, list, storedNicknames] = await Promise.all([data('/config'), data('/chats'), data('/nicknames')]);
+  nicknames = storedNicknames;
   for (const model of roster) models.set(model.id, model);
   chats = list;
   showPresence();
   renderSettings();
+  renderNicknames();
   if (chats.length) await selectChat(chats[0].id);
   else await createChat();
 } catch (issue) { notice(issue.message); }
