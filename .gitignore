@@ -1,0 +1,9 @@
+/chats/
+/workspace/
+/node_modules/
+.env
+.env.*
+*.env
+.envrc
+*.pem
+*.key

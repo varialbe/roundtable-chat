@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Roundtable</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Chats">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div><strong>Roundtable</strong><small>Group chat</small></div>
+        <button id="close-sidebar" class="icon mobile-only" aria-label="Close chats">×</button>
+      </div>
+      <button id="new-chat" class="new-chat"><span aria-hidden="true">＋</span> New chat</button>
+      <h2 class="section-label">Chats</h2>
+      <nav id="chat-list" aria-label="Saved chats"></nav>
+      <div class="account"><span class="avatar mateen">M</span><strong>Mateen</strong></div>
+    </aside>
+    <div id="backdrop" hidden></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="open-sidebar" class="icon mobile-only" aria-label="Open chats" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <div class="avatar-stack" id="header-avatars" aria-hidden="true"></div>
+        <div class="room-meta">
+          <h1 id="chat-title">New chat</h1>
+          <div class="presence" id="presence"></div>
+        </div>
+        <div class="header-actions">
+          <div class="menu-anchor">
+            <button id="chat-menu-button" class="icon" aria-label="Chat options" aria-controls="chat-menu" aria-expanded="false">•••</button>
+            <div class="menu" id="chat-menu" hidden>
+              <button id="rename-chat">Rename chat</button>
+              <button id="delete-chat" class="destructive">Delete chat</button>
+            </div>
+          </div>
+          <button id="settings-toggle" class="settings-toggle" aria-label="Settings" aria-controls="settings" aria-expanded="false"><span aria-hidden="true">⚙</span><span class="settings-label">Settings</span></button>
+        </div>
+      </header>
+
+      <div class="main-grid">
+        <div class="chat">
+          <div id="conversation" class="conversation" tabindex="0" aria-label="Conversation">
+            <div class="chat-content">
+              <section id="welcome" class="welcome">
+                <div class="avatar-stack large" id="welcome-avatars" aria-hidden="true"></div>
+                <h2>What’s on your mind?</h2>
+                <p>Talk it through with Claude, Codex, and Gemini.</p>
+                <div class="suggestions" aria-label="Conversation starters">
+                  <button type="button" data-prompt="Was haltet ihr von der Idee: ">↗&nbsp; Test an idea</button>
+                  <button type="button" data-prompt="@all, helft mir mal, das hier aus drei Blickwinkeln zu sehen: ">↗&nbsp; Get a fresh take</button>
+                </div>
+              </section>
+              <div id="messages" role="log" aria-label="Messages" aria-live="polite"></div>
+              <div id="stream" aria-label="Current reply"></div>
+            </div>
+          </div>
+          <footer class="composer-wrap">
+            <div id="notice" role="status" hidden></div>
+            <div id="edit-banner" class="edit-banner" hidden>
+              <div><strong>Editing message</strong><span>Resending replaces the rest of the conversation.</span></div>
+              <button id="cancel-edit" class="icon" type="button" aria-label="Cancel edit">×</button>
+            </div>
+            <div class="compose-area">
+              <div id="mentions" class="mention-menu" role="listbox" aria-label="Mention someone" hidden></div>
+              <form id="composer" autocomplete="off">
+                <button id="mention-button" class="icon mention-button" type="button" aria-label="Mention someone">@</button>
+                <textarea id="draft" rows="1" maxlength="4000" placeholder="Message the group…" aria-label="Message" aria-controls="mentions" aria-autocomplete="list"></textarea>
+                <button id="stop" type="button" class="stop" hidden><span aria-hidden="true">■</span> Stop</button>
+                <button id="send" class="send" type="submit" disabled aria-label="Send message" title="Send message">↑</button>
+              </form>
+            </div>
+            <div class="composer-hint">Use <kbd>@</kbd> to bring someone in <span>·</span> <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</div>
+          </footer>
+        </div>
+
+        <aside id="settings" class="settings" aria-label="Settings" hidden>
+          <div class="settings-top"><h2>Settings</h2><button id="close-settings" class="icon" aria-label="Close settings">×</button></div>
+          <p>Model and effort changes apply to your next message.</p>
+          <div id="model-settings"></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="dialog">
+    <form id="dialog-form">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-description" hidden></p>
+      <label id="rename-label">Chat name <input id="chat-name" maxlength="70"></label>
+      <div class="dialog-actions">
+        <button id="dismiss-dialog" type="button">Cancel</button>
+        <button id="confirm-dialog" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "port": 4317,
+  "timeoutSeconds": 90,
+  "adapters": {
+    "claude": {
+      "binary": "claude",
+      "defaultModel": "sonnet",
+      "defaultEffort": "low",
+      "models": [
+        { "id": "sonnet", "label": "Claude Sonnet", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+        { "id": "opus", "label": "Claude Opus", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+        { "id": "fable", "label": "Claude Fable", "efforts": ["low", "medium", "high", "xhigh", "max"] }
+      ]
+    },
+    "codex": {
+      "binary": "codex",
+      "defaultModel": "gpt-6.2-sol",
+      "defaultEffort": "low",
+      "models": [
+        { "id": "gpt-6.2-sol", "label": "GPT-6.2 Sol", "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"] },
+        { "id": "gpt-6.2-astra", "label": "GPT-6.2 Astra", "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"] },
+        { "id": "gpt-6.1-terra", "label": "GPT-6.1 Terra", "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"] },
+        { "id": "gpt-6.1-sol", "label": "GPT-6.1 Sol", "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"] }
+      ]
+    },
+    "gemini": {
+      "binary": "agy",
+      "defaultModel": "hydrogen",
+      "defaultEffort": "low",
+      "models": [
+        { "id": "hydrogen", "label": "Gemini 4 Hydrogen", "variants": { "low": "gemini-4-hydrogen-low", "medium": "gemini-4-hydrogen-medium", "high": "gemini-4-hydrogen-high", "xhigh": "gemini-4-hydrogen-xhigh" } },
+        { "id": "carbon", "label": "Gemini 4 Carbon", "variants": { "low": "gemini-4-carbon-low", "medium": "gemini-4-carbon-medium", "high": "gemini-4-carbon-high" } },
+        { "id": "neon", "label": "Gemini 4 Neon", "variants": { "low": "gemini-4-neon-low", "medium": "gemini-4-neon-medium", "high": "gemini-4-neon-high", "xhigh": "gemini-4-neon-xhigh" } }
+      ]
+    }
+  }
+}
